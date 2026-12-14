@@ -63,12 +63,22 @@ const focus=[
 ]
 function featureGrid(items:string[][]){return '<div class="focus">'+items.map(([,title,text,url])=>`<a href="${url}"><h3>${title}</h3><p>${text}</p></a>`).join('')+'</div>'}
 
+function mission(){
+ return `<section class="mission" aria-labelledby="mission-title">
+ <h1 id="mission-title">Independent threat research<span aria-hidden="true">.</span></h1>
+ <div>
+ <p>Strikepoint Security is a cybersecurity research organization. We investigate phishing and malware, trace the infrastructure behind attacks, and publish detection methods that security teams can test.</p>
+ <a href="/about">About Strikepoint Security <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></a>
+ </div>
+ </section>`
+}
+
 function leadStory(p:Publication){
  const d=p.doc
  return `<section class="lead-story" data-art="${esc(d.art)}">
  <div class="story-copy">
  <div class="kicker">${d.featured?'Featured research':'Latest publication'}${d.example?'<span>Example report</span>':''}</div>
- <h1><a href="${link(p)}">${coverTitle(p)}</a></h1>
+ <h2><a href="${link(p)}">${coverTitle(p)}</a></h2>
  <p>${safe(d.summary)}</p>
  <div class="story-actions"><a class="btn read" href="${link(p)}">Read report</a><span>${safe(d.author)}</span>${stamp(p)}</div>
  </div>
@@ -82,10 +92,11 @@ export function home(rows:Publication[]){
  const latest=rows.filter(p=>p!==primary).slice(0,3)
  const investigations=rows.filter(x=>isIn(x.doc,'Investigations')).slice(0,4)
  return shell('/','',`<div class="wrap front">
- ${primary?leadStory(primary):`<section class="intro quiet"><h1>Independent threat research</h1><p class="lead">Strikepoint Security investigates malicious infrastructure, tests detections, and publishes the evidence behind each assessment.</p><a class="btn read" href="/labs">Explore Strikepoint Labs</a></section>`}
+ ${mission()}
+ ${primary?leadStory(primary):''}
  ${latest.length?`<section class="block recent">${head('Latest research','/research','View all research')}${cards(latest)}</section>`:''}
  <section class="block lab-index">
- <div><h2>Strikepoint Labs</h2><p>Strikepoint Security is an independent threat research organization. In the lab, we study suspicious traffic, reconstruct incidents, and test detections against controlled data.</p><a href="/labs">Explore the lab</a></div>
+ <div><h2>Strikepoint Labs</h2><p>In our research lab, we use honeypots and network captures to study suspicious activity. We replay it in a controlled environment to see which detection rules catch it and where they miss.</p><a href="/labs">Explore the lab</a></div>
  <div><h2>Research areas</h2><nav class="topics" aria-label="Research areas">${focus.map(([label,url])=>`<a href="${url}">${label}</a>`).join('')}</nav></div>
  </section>
  ${investigations.length?`<section class="block cases">${head('Recent investigations','/intelligence','Threat intelligence')}${list(investigations)}</section>`:''}
