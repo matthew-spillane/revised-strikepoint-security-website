@@ -7,7 +7,11 @@
 - The editorial workflow test substitutes only the remote service transport. It exercises the request handlers for sign-in, preview, private upload, draft creation, publish, conflicting saves, pending edits, republish, unpublish, archive, restore and sign-out. It does not validate a hosted service.
 - The updated editorial homepage was checked for live-publication priority, navigation targets, category labels, fallback content and artwork references. The offline preview was generated from the server-rendered example pages. Its embedded script was syntax checked.
 
-## Release checks still required
+## Hosted release
+
+GitHub Actions built Next.js and Tailwind, ran the Node and TypeScript checks, exercised the running application, and tested the migration and access policies on disposable PostgreSQL. The Vercel preview and initial production deployment succeeded. The six public sections and an example report opened over HTTPS, and the reports endpoint refused signed-out access. The apex redirected to www. Supabase accepted the migration. A database permissions query confirmed five RLS-enabled application tables, a private bucket, public read access to publication snapshots, and no anonymous draft read or report write privileges.
+
+## Original packaging environment and remaining checks
 
 The npm registry was unreachable and the Next and Tailwind packages were not installed in the build environment. The production Next.js build, generated Tailwind output and dependency lockfile still need a networked npm installation. No database credentials, running PostgreSQL server, Docker runtime or Supabase project were available. The migration and real authentication, RLS and file policies were not run here.
 

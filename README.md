@@ -22,7 +22,7 @@ This distribution includes package.json and a vendored Markdown lexer with its l
 
 Use a new project for this site. The migration assumes Supabase Auth, Storage, and the public Data API schema. Existing permissive policies on a shared project could defeat the intended isolation.
 
-1. In Authentication settings, **disable new user signups**. Disable anonymous sign-ins, unused external providers, and unneeded account linking. Retain email/password sign-in. Set the production Site URL to https://strikepointsec.com. Do not enable public signup to create the editor.
+1. In Authentication settings, **disable new user signups**. Disable anonymous sign-ins, unused external providers, and unneeded account linking. Retain email/password sign-in. Set the Supabase Site URL to https://www.strikepointsec.com/admin. Do not enable public signup to create the editor.
 2. In SQL Editor, run the complete contents of [the migration](supabase/migrations/202612130001_strikepoint.sql) once as the project owner. Alternatively, from an initialized Supabase CLI project, link the intended project and use `supabase db push`. Choose one migration method. The SQL creates a private bucket, two private administration tables, working reports, published snapshots, history, access policies and the transactional commit function.
 3. In Authentication → Users, create an email/password user directly, confirm the correct email, and set a long unique password. Copy that user's UUID. Use [admin.sql](supabase/admin.sql) in SQL Editor, replacing the placeholder with this UUID. A user without this separate membership cannot enter the editor.
 4. In the project API settings, copy the project URL and **publishable** key. Put both in .env.local. A legacy anon key is also supported. Do not use a service-role or secret key. No administrative key is needed by the app.
@@ -35,7 +35,7 @@ The app uses Supabase Auth, PostgREST RPC, and private Storage over HTTPS. Reque
 
 | Name | Local or preview value | Production value |
 | --- | --- | --- |
-| SITE_URL | http://localhost:3000 | https://strikepointsec.com |
+| SITE_URL | http://localhost:3000 | https://www.strikepointsec.com |
 | SUPABASE_URL | Isolated Supabase project URL | Production project URL |
 | SUPABASE_PUBLISHABLE_KEY | Matching publishable key | Production publishable key |
 | SHOW_EXAMPLES | true | false when ready to remove the training reports |
@@ -63,6 +63,14 @@ For an end-to-end service test, configure a separate, disposable Supabase projec
 
 ## GitHub and Vercel
 
+### Existing deployment
+
+The GitHub branch `claude/strikepoint-marketing-site-0aRMK` deploys to [www.strikepointsec.com](https://www.strikepointsec.com) through Vercel. Create a separate branch for a preview and verify the build and database checks before merging. The production connection is scoped to Production. Preview builds use the bundled examples and disable sign-in unless configured with a separate test database.
+
+Route 53 hosts DNS. Keep the apex A record name blank in the Route 53 console. Typing an @ there creates a literal subdomain. Vercel redirects the apex to www. Keep SITE_URL aligned with the final HTTPS origin so editor writes, RSS and canonical links use the same host. The auth redirect includes /admin while SITE_URL has no path. Leave CONTACT_EMAIL unset until the public inbox has been verified.
+
+### New installations
+
 1. Create a private, empty GitHub repository. Use the unpacked application directory as the repository root. The root must contain package.json, app, public, lib and supabase. Keep the separate offline HTML preview outside the repository. After the initial successful install and checks, run the commands below with your actual repository URL.
 
 ```sh
@@ -78,7 +86,7 @@ git push -u origin main
 2. Review git status before committing. Never include .env.local, .env.test, account information, evidence or raw unpublished investigations. Only .env.example is intended for source control.
 3. In Vercel, import the repository as a new project. Choose Next.js, Node 24, the repository root, and the default Next output directory. Use `npm run build`. Do not select static export. The project needs server-side routes.
 4. Configure the table above in Project Settings → Environment Variables. Use separate production and preview values. Deploy and review the logs and checks. Confirm HTTP 200 on /, /research, /feed.xml and /sitemap.xml. Confirm /api/reports returns 401 before sign-in. Test the actual production build on a staging host with matching SITE_URL.
-5. Add strikepointsec.com in Domains only after testing. Follow the domain-specific DNS values Vercel provides. If the domain already serves a working site, keep its previous deployment available for rollback and switch only when ready. Preserve MX and email authentication records. Redirect www to the chosen canonical apex domain. Confirm HTTPS and SITE_URL, then redeploy after any environment changes.
+5. Add the domain in Vercel after testing. Follow its project-specific DNS instructions. Keep the previous deployment available for rollback. Preserve MX and email authentication records. Redirect the apex to www. Confirm HTTPS and SITE_URL, then deploy after any environment changes.
 6. Configure a rate limit on POST /api/login at the hosting edge, retain provider authentication rate limits, and monitor authentication failures and usage. Confirm a non-editor account is refused. Check the site in a signed-out window after every release.
 
 Ordinary reports are read on request, so publishing and withdrawing reports require no rebuild. The examples, design, reference host configuration and editorial templates ship with the code.
