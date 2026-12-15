@@ -1,5 +1,5 @@
 import {link,isIn,published,type Publication} from './domain.ts'
-import {origin,type Person,type Directory} from './db.ts'
+import {origin,showExamples,type Person,type Directory} from './db.ts'
 import {byline,esc,safe,defang,icon,dateLabel,tags,article,iocTable,downloadLinks,codeBlock} from './render.ts'
 import {types,categories} from '../public/model.js'
 
@@ -144,6 +144,10 @@ export function labs(rows:Publication[]){
  ['Braces','Tools and experiments','Record software versions, input data, expected results, and controls. Repeat with one variable changed.','/hunting#rules']])}</section></div>`)
 }
 export function hunting(rows:Publication[]){
+ if(!showExamples()){
+  const hunts=rows.filter(p=>isIn(p.doc,'Threat Hunting'))
+  return shell('/hunting','Threat Hunting',area('Threat hunting','Field notes on detection logic, telemetry and the evidence behind a hunt.')+`<div class="wrap block" id="rules">${head('Hunt reports')}${hunts.length?list(hunts):empty('No hunt reports have been published yet.')}<a class="crumb" href="/research">Browse all research</a></div>`)
+ }
  const samples=[
  ['Sigma','yaml','title: Synthetic Lab Marker\nstatus: experimental\nlogsource:\n    category: process_creation\n    product: windows\ndetection:\n    selection:\n        CommandLine|contains: STRIKEPOINT_TEST_EVENT\n    condition: selection\nfalsepositives:\n    - Authorized lab validation\nlevel: informational'],
  ['YARA','yara','rule Strikepoint_Test_Marker {\n  strings:\n    $marker = "STRIKEPOINT_TEST_EVENT" ascii wide\n  condition:\n    $marker\n}'],
