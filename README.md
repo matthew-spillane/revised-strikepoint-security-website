@@ -23,13 +23,13 @@ This distribution includes package.json and a vendored Markdown lexer with its l
 Use a new project for this site. The migration assumes Supabase Auth, Storage, and the public Data API schema. Existing permissive policies on a shared project could defeat the intended isolation.
 
 1. In Authentication settings, **disable new user signups**. Disable anonymous sign-ins, unused external providers, and unneeded account linking. Retain email/password sign-in. Set the Supabase Site URL to https://www.strikepointsec.com/admin. Do not enable public signup to create the editor.
-2. In SQL Editor, run the complete contents of [the migration](supabase/migrations/202612130001_strikepoint.sql) once as the project owner. Alternatively, from an initialized Supabase CLI project, link the intended project and use `supabase db push`. Choose one migration method. The SQL creates a private bucket, two private administration tables, working reports, published snapshots, history, access policies and the transactional commit function.
+2. Run [the foundation migration](supabase/migrations/202612130001_strikepoint.sql) and then [the team migration](supabase/migrations/202612140001_team.sql) once in order. For an existing v1 installation, apply only the team migration. Check the legacy editors list first because all existing editors will retain administrator access.
 3. In Authentication → Users, create an email/password user directly, confirm the correct email, and set a long unique password. Copy that user's UUID. Use [admin.sql](supabase/admin.sql) in SQL Editor, replacing the placeholder with this UUID. A user without this separate membership cannot enter the editor.
-4. In the project API settings, copy the project URL and **publishable** key. Put both in .env.local. A legacy anon key is also supported. Do not use a service-role or secret key. No administrative key is needed by the app.
+4. In the project API settings, copy the project URL and **publishable** key. Put both in .env.local. A legacy anon key is also supported. Keep any administrative key separate from the publishable key. Standard publishing needs only the publishable key.
 5. Restart the server. Open [/admin](http://localhost:3000/admin) and sign in. Confirm an incognito visitor cannot access /api/reports or an unpublished attachment. Test a draft, a public example, and unpublishing before the real launch.
-6. To revoke access, remove the UUID from strikepoint_private.editors with the commented command in admin.sql. Revoke sessions in Auth as well. Test access again. Manage password resets through the Supabase dashboard.
+6. Use Team access to disable an account, revoke sessions in Supabase Auth and verify access is denied. Use Supabase for password resets.
 
-The app uses Supabase Auth, PostgREST RPC, and private Storage over HTTPS. Requests forward the user's short-lived access token from a same-site HttpOnly cookie. Production cookies require HTTPS. The token expires after its configured lifetime or one hour, whichever comes first. No refresh token is stored. After expiry, sign in again in another tab and retry the save. The browser keeps unsaved work in the open form only. Save frequently. Signing out clears the cookie. Access tokens already issued can remain usable until expiration, so remove editor membership immediately after a suspected compromise.
+The app uses Supabase Auth, PostgREST RPC, and private Storage over HTTPS. Requests forward the user's short-lived access token from a same-site HttpOnly cookie. Production cookies require HTTPS. The token expires after its configured lifetime or one hour, whichever comes first. No refresh token is stored. After expiry, sign in again in another tab and retry the save. The browser keeps unsaved work in the open form only. Save frequently. Signing out clears the cookie. Access tokens already issued can remain usable until expiration, so disable the affected member immediately after a suspected compromise.
 
 ## Configuration
 
@@ -43,6 +43,20 @@ The app uses Supabase Auth, PostgREST RPC, and private Storage over HTTPS. Reque
 | REFERENCE_HOSTS | Optional comma-separated domain names | Only reviewed exact HTTPS citation hosts |
 
 Every setting is server-side. SITE_URL is also the permitted Origin for all editor writes and the base for canonical links. Use the actual host, with no path. Redirect other hosts to it. Preview deployments need their own matching origin to accept sign-in. Use an isolated project for preview or leave both database values empty. With no configured database the four labeled examples appear unless explicitly disabled. A partial or failing database configuration returns an error instead of showing substitute data.
+
+## Team configuration
+
+Setup links are optional. Use a dedicated Supabase secret key as SUPABASE_SECRET_KEY only on the trusted production server. Store as a Vercel Secret, exclude previews, and keep it out of client code. It has broad project privileges. Its only uses in this application are consuming an invitation and creating the matching new Auth account. Keep signups disabled. Limit /api/activate and /api/login at the edge.
+
+For GitHub, register a GitHub App with expiring user tokens and device flow enabled. Disable webhooks. Request only Contents read-only and the required Metadata read-only. Allow other accounts to install if needed. In Supabase SQL Editor, substitute your public client ID and app slug.
+
+```sql
+update strikepoint_private.settings
+set details=details || jsonb_build_object('githubClient','YOUR_CLIENT_ID','githubApp','your-app-slug')
+where singleton;
+```
+
+No GitHub password, private key or client secret is needed. Access tokens are encrypted in a session-bound HttpOnly cookie. Authorization expires at sign-out or session expiry. Each researcher must independently install and authorize access. See [team and publishing instructions](docs/PUBLISHING.md).
 
 ## Publish research
 

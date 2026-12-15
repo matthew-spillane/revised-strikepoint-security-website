@@ -13,7 +13,7 @@ async function api(url,data,signal){
  const multipart=data instanceof FormData
  const res=await fetch('/api/'+url,{method:data?'POST':'GET',signal,headers:{'X-Strikepoint':'editor',...(!multipart&&data?{'Content-Type':'application/json'}:{})},body:multipart?data:JSON.stringify(data)})
  const result=await res.json().catch(()=>({error:'Request failed. Check your connection and file size.'}))
- if(!res.ok||result.error)throw Error(res.status===401&&url!=='login'?'Session expired. Sign in at /admin in another tab, then retry. Export edits before leaving.':result.error)
+ if(!res.ok||result.error)throw Error(res.status===401&&!['login','activate'].includes(url)?'Session expired. Sign in at /admin in another tab, then retry. Export edits before leaving.':result.error)
  return result
 }
 if($('#login'))$('#login').onsubmit=async e=>{
@@ -330,8 +330,8 @@ if(root){
 
 function attachGithub(el,record){
  githubPanel(el,{record,settings:team.settings,api,esc,notice,apply:(doc,body,image)=>{
+  if(!el.isConnected||saving)return
   if(!record)create('Project',false)
-  if(!el.isConnected&&record)return
   const d=current.doc
   const wasPrivate=d.sourceInfo?.private
   Object.assign(d,doc)

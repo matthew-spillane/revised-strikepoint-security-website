@@ -72,3 +72,10 @@
  .people .person+.person{border-top:none}
  #admin .actions>input,#admin .actions>select{max-width:100%}
 }
+#team .people .person,#panel .member,.workspace #panel{margin-top:0}
+#panel .member label{min-width:132px}
+#panel .member+.stack{margin-top:30px}
+@media(max-width:940px){
+ .workspace nav button{min-height:42px}
+ .workspace nav{scrollbar-color:#566777 transparent}
+}

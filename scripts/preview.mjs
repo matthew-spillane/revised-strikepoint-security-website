@@ -4,7 +4,7 @@ import {readFile,writeFile} from 'node:fs/promises'
 import {examples} from '../lib/examples.ts'
 import {link} from '../lib/domain.ts'
 import {dataset} from '../lib/render.ts'
-import {home,research,hunting,labs,intelligence,about} from '../lib/pages.ts'
+import {home,research,hunting,labs,intelligence,about,projects} from '../lib/pages.ts'
 import {administration} from '../lib/admin.ts'
 
 process.env.SITE_URL='https://strikepointsec.com'
@@ -13,10 +13,10 @@ delete process.env.SUPABASE_URL
 delete process.env.SUPABASE_PUBLISHABLE_KEY
 delete process.env.REFERENCE_HOSTS
 const {reportPage}=await import('../lib/pages.ts')
-const css=(await readFile('public/ui.css','utf8'))+'\n'+await readFile('public/site.css','utf8')
+const css=(await readFile('public/ui.css','utf8'))+'\n'+await readFile('public/site.css','utf8')+'\n'+await readFile('public/team.css','utf8')
 const script=await readFile('public/site.js','utf8')
 const body=html=>html.split('<main id="main">')[1].split('</main>')[0]
-const pages={'/':home(examples),'/research':research(examples,new URLSearchParams()),'/hunting':hunting(examples),'/labs':labs(examples),'/intelligence':intelligence(examples),'/about':about(),'/admin':administration(false)}
+const pages={'/':home(examples),'/research':research(examples,new URLSearchParams()),'/hunting':hunting(examples),'/labs':labs(examples),'/intelligence':intelligence(examples),'/about':about(),'/projects':projects(examples,new URLSearchParams()),'/admin':administration(false)}
 for(const p of examples)pages[link(p)]=reportPage(p,examples)
 let start=pages['/']
  .replace(/<link [^>]*>|<script [^>]*><\/script>/g,'').replace('</head>','<style>'+css+'</style></head>')
@@ -39,7 +39,7 @@ for(const p of examples.filter(p=>p.doc.iocs.length)){
   html=html.replaceAll('href="/data/'+name+'" download','href="data:application/octet-stream;base64,'+data+'" download="'+name+'"')
  }
 }
-html=html.replace(/src="\/(mark\.svg|art\/\w+\.webp)"/g,(_,name)=>'data-image="/'+name+'"')
+html=html.replaceAll('/mark.svg?v=3','/mark.svg').replace(/src="\/(mark\.svg|art\/\w+\.webp)"/g,(_,name)=>'data-image="/'+name+'"')
 // Keep the landing page readable when a previewer suppresses scripts.
 // Reuse its embedded artwork on the other routes to keep the file small.
 const firstTemplate=html.indexOf('<template data-route=')
@@ -98,4 +98,3 @@ window.addEventListener('hashchange',route)
 route()
 </script></body></html>`
 await writeFile(process.argv[2]||'Strikepoint-Preview.html',html)
-

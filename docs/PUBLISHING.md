@@ -1,11 +1,29 @@
 # Publishing with Strikepoint Labs
 
+## Team accounts
+
+Sign in at /admin with email and password. Each person has their own account. Administrators have access to all work, team permissions, the About introduction and contact email. Researchers may release their own work. Contributors save drafts for review. Adding a co-author grants them access to that working copy and its history. Only its lead author or an administrator may change that list. Contributors and secondary authors can request review under Details. Administrators can publish from In review. Everyone should review the live preview before publishing.
+
+Under Team access, reserve the invited email, name, profile address and role. For a pending seat, select Create setup link. Copy it directly to the intended recipient through a private channel. The link and matching email grant the selected role. Never paste links into tickets or public documents. The link works once for 48 hours. Creating another invalidates the previous one. The recipient opens it signed out and chooses their own password. No email is sent automatically. If setup fails after account creation, try normal sign-in first. Never use a new invitation to reset an existing password.
+
+If setup links are disabled, provision a confirmed password login for the reserved address through Supabase Auth. The user must sign in during the invitation window. Cancel stale invitations. Disable access under Team access and revoke Auth sessions when someone leaves. Reassign or remove shared draft access as appropriate.
+
+Under My profile, edit the public name, title, specialties, portrait, bio and social handles. Supply only the portion after github.com/ or linkedin.com/in/. Changes update the public profile immediately. Published bylines are snapshots and refresh on republication.
+
+## Projects and repository imports
+
+Open Projects and choose New project for a structured report. Fill in status and tools. Use the Files tab for screenshots. A published project appears in /projects and on the author pages. Select other appropriate sections under Details. Readers see a repository button only when the public repository field is filled.
+
+Open GitHub in the workspace to start a project, or the GitHub tab of any draft to append material. A public repository URL works without connecting an account. For private work, each researcher should select repositories on GitHub, install the app on only those repositories, choose Connect GitHub and enter the displayed code on GitHub. Check the app name and permissions before approving. Stay on the page until authorization completes. Choose My repositories to refresh the list.
+
+Open a repository to inspect its current default branch. Leave the file path blank for the README or choose a Markdown, source or image path. Markdown and fenced code append to the draft. Attach images individually in an existing draft. The importer omits ordinary inline remote images. Review formatting and remove unsupported image references before publishing. Use Check for updates to compare the last imported commit with the current head. No background sync occurs. The editor retains the last source reference privately. Never assume imported text is safe to share. Review links, secrets, identities, licenses and screenshots, especially for private repositories. The author, administrators and collaborators can see the draft. Disconnect clears the local session. Revoke app access or change selected repositories in GitHub settings for permanent removal.
+
 ## From notes to a report
 
 1. Sign in at /admin. Pick a starting template beside **New publication**. Select that button to open a working copy. A blank report also works.
 2. Open **Write**. Give the report a descriptive title and a short summary. Use the summary to explain the question and why the reader should care. Write the evidence in Markdown. Delete unused sections entirely. All template instructions in brackets must be replaced or removed for release.
 3. Choose **Save draft**. The database assigns the permanent report identifier, for example SP-2026-001. It uses the UTC year of first save and a serialized counter. A draft that never goes live still reserves its number. The public URL uses the lower-case report ID and stays stable across title changes.
-4. In **Details**, select type, category, relevant sections, author, cover, tags, confidence, and sharing designation. Multiple featured reports can appear on the library page. The newest featured real publication leads the homepage. Use date overrides for backfilled reports. Otherwise the first publication and most recent release timestamps come from PostgreSQL.
+4. In **Details**, select type, category, relevant sections, co-authors, cover, tags, confidence, and sharing designation. Multiple featured reports can appear on the library page. The newest featured real publication leads the homepage. Use date overrides for backfilled reports. Otherwise the first publication and most recent release timestamps come from PostgreSQL.
 5. Under **Evidence**, add any supported ATT&CK mappings and indicators. Under **Files**, upload redacted material. Select **Insert image** to place a screenshot at the Markdown cursor, then edit its alt text. The image opens full size in the public reader. Unembedded files are listed at the end of the report.
 6. Review the live preview. **Expand** gives the full reading layout. Changes in this form remain unsaved until a save or state action succeeds. The preview is rendered by the server and requires an active editor session.
 7. Export a Markdown copy if desired. Recheck all labels, data sources, dates, attachments and redactions. Set the report to TLP:CLEAR only when distribution is authorized. **Publish** immediately releases the report and every attached file. There is no scheduling queue.

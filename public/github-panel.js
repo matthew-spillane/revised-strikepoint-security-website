@@ -14,6 +14,7 @@ export function githubPanel(el,{record,settings,api,esc,notice,apply}){
  <div class="actions">${button('inspect','Open repository')}</div>
  <div id="repo-info" class="stack"></div><p id="msg" role="status"></p>`
  let meta,pollId=0
+ const device=$('#device')
  function message(text){$('#msg').textContent=text}
  function status(err){message(err.message);notice(err.message,true)}
  async function list(){
@@ -27,7 +28,7 @@ export function githubPanel(el,{record,settings,api,esc,notice,apply}){
   $('#device').innerHTML=`<div class="subform"><p>Enter <b class="mono">${esc(v.code)}</b> on GitHub to authorize Strikepoint Labs Reader.</p><a class="btn" href="https://github.com/login/device" target="_blank" rel="noopener">Authorize on GitHub ↗</a></div>`
   let wait=Math.max(5,Number(v.interval)||5)
   async function poll(){
-   if(ticket!==pollId||!el.isConnected||!$('#device').isConnected)return
+   if(ticket!==pollId||!el.isConnected||!device.isConnected)return
    try{
     const out=await gh('poll')
     if(out.waiting){if(out.slower)wait+=5;setTimeout(poll,wait*1000);return}
