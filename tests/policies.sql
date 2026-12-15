@@ -82,7 +82,7 @@ set local role authenticated;
 select public.sp_manage('invite','{"slug":"second","email":"test@example.org","level":"contributor","name":"Other"}');
 select set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',true);
 select public.sp_claim();
-do $
+do $$
 declare
  d jsonb:='{"tlp":"TLP:CLEAR","author":"Spoof","title":"Test","summary":"Example","body":"First","files":[],"sourceInfo":{"private":true}}';
  rid uuid:='55555555-5555-4555-8555-555555555555';
@@ -102,6 +102,7 @@ begin
  perform public.sp_commit(rid,2,'publish',d);
  begin perform public.sp_commit('33333333-3333-4333-8333-333333333333',6,'save',d);raise exception 'Cross-author write';
  exception when insufficient_privilege then null; end;
-end; $;
+end; $$;
 rollback;
+
 
