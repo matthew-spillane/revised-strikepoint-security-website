@@ -7,7 +7,7 @@ export function origin(){
  return new URL(process.env.SITE_URL||fallback).origin
 }
 export const configured=()=>!!(process.env.SUPABASE_URL&&process.env.SUPABASE_PUBLISHABLE_KEY)
-export const showExamples=()=>process.env.SHOW_EXAMPLES==='true'||(!configured()&&process.env.SHOW_EXAMPLES!=='false')
+export const showExamples=()=>process.env.VERCEL_ENV!=='production'&&!configured()&&process.env.SHOW_EXAMPLES!=='false'
 export function cookie(token='',seconds=0){
  const secure=origin().startsWith('https:')
  return (secure?'__Host-':'')+'sp-session='+token+'; HttpOnly; SameSite=Strict; Path=/; Max-Age='+seconds+(secure?'; Secure':'')
