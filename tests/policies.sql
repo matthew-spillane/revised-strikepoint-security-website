@@ -5,21 +5,25 @@ begin;
 create role anon nologin;
 create role authenticated nologin;
 create schema auth;
-create table auth.users(id uuid primary key);
+create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz);
 create function auth.uid() returns uuid language sql stable as $$
   select nullif(current_setting('request.jwt.claim.sub', true),'')::uuid;
 $$;
 create schema storage;
 create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
-create table storage.objects(bucket_id text,name text);
+create table storage.objects(bucket_id text,name text,owner_id text);
 alter table storage.objects enable row level security;
 grant usage on schema storage to anon,authenticated;
 grant select,insert on storage.objects to anon,authenticated;
 commit;
 \ir ../supabase/migrations/202612130001_strikepoint.sql
 begin;
-insert into auth.users values ('11111111-1111-4111-8111-111111111111'),('22222222-2222-4222-8222-222222222222');
+insert into auth.users(id) values ('11111111-1111-4111-8111-111111111111'),('22222222-2222-4222-8222-222222222222');
 insert into strikepoint_private.editors(user_id) values ('11111111-1111-4111-8111-111111111111');
+commit;
+\ir ../supabase/migrations/202612140001_team.sql
+begin;
+update strikepoint_private.members set slug='owner',name='Test Owner';
 set local role authenticated;
 select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
 insert into storage.objects values ('sp-research','33333333-3333-4333-8333-333333333333/44444444-4444-4444-8444-444444444444.txt');
@@ -72,4 +76,32 @@ begin
 end; $$;
 set local role anon;
 do $$begin if exists(select from storage.objects) then raise exception 'File still visible';end if;end; $$;
+reset role;
+update auth.users set email='test@example.org',email_confirmed_at=now() where id='22222222-2222-4222-8222-222222222222';
+set local role authenticated;
+select public.sp_manage('invite','{"slug":"second","email":"test@example.org","level":"contributor","name":"Other"}');
+select set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',true);
+select public.sp_claim();
+do $
+declare
+ d jsonb:='{"tlp":"TLP:CLEAR","author":"Spoof","title":"Test","summary":"Example","body":"First","files":[],"sourceInfo":{"private":true}}';
+ rid uuid:='55555555-5555-4555-8555-555555555555';
+begin
+ if not public.sp_is_editor() or exists(select from public.sp_reports) then raise exception 'Access isolation failed'; end if;
+ perform public.sp_commit(rid,0,'save',d);
+ begin perform public.sp_manage('role','{"slug":"second","level":"administrator"}');raise exception 'Escalation';
+ exception when insufficient_privilege then null; end;
+ begin perform public.sp_commit(rid,1,'publish',d);raise exception 'Published by contributor';
+ exception when insufficient_privilege then null; end;
+ perform set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
+ perform public.sp_commit(rid,1,'publish',d||'{"coauthors":["owner"]}');
+ if not exists(select from public.sp_publications where id=rid and doc->>'author'='Other, Test Owner'
+    and not doc ? 'sourceInfo') then raise exception 'Attribution or private source leak';end if;
+ perform public.sp_manage('role','{"slug":"second","level":"researcher"}');
+ perform set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',true);
+ perform public.sp_commit(rid,2,'publish',d);
+ begin perform public.sp_commit('33333333-3333-4333-8333-333333333333',6,'save',d);raise exception 'Cross-author write';
+ exception when insufficient_privilege then null; end;
+end; $;
 rollback;
+
