@@ -2,6 +2,7 @@
 -- table names to exercise the real migration. Never run on a hosted project.
 \set ON_ERROR_STOP on
 begin;
+create role service_role nologin;
 create role anon nologin;
 create role authenticated nologin;
 create schema auth;
@@ -79,6 +80,14 @@ do $$begin if exists(select from storage.objects) then raise exception 'File sti
 reset role;
 update auth.users set email='test@example.org',email_confirmed_at=now() where id='22222222-2222-4222-8222-222222222222';
 set local role authenticated;
+select public.sp_manage('invite','{"slug":"link-test","email":"link@example.org","level":"researcher","name":"Link Test"}');
+select set_config('test.link',public.sp_setup_link('link-test'),true);
+set local role service_role;
+do $$begin
+ if public.sp_take_invite(current_setting('test.link'),'link@example.org') is distinct from 'link@example.org' or
+    public.sp_take_invite(current_setting('test.link'),'link@example.org') is not null then raise exception 'Bad code handling';end if;
+end;$$;
+set local role authenticated;
 select public.sp_manage('invite','{"slug":"second","email":"test@example.org","level":"contributor","name":"Other"}');
 select set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',true);
 select public.sp_claim();
@@ -104,5 +113,6 @@ begin
  exception when insufficient_privilege then null; end;
 end; $$;
 rollback;
+
 
 

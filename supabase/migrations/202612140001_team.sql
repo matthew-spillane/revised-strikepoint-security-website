@@ -76,7 +76,7 @@ begin
   insert into strikepoint_private.members(slug,name,level,invite,expires,profile)
    values(target,btrim(data->>'name'),data->>'level',email_in,now()+interval '7 days',jsonb_build_object('listed',data->'listed'='true'));
  elsif op='role' and target<>me.slug then
-  update strikepoint_private.members set level=data->>'level' where slug=target;
+  update strikepoint_private.members set level=data->>'level',setup_hash=null where slug=target;
   if not found then raise insufficient_privilege; end if;
  elsif op='cancel' then
   delete from strikepoint_private.members where slug=target and user_id is null and invite is not null
@@ -158,5 +158,28 @@ revoke all on function public.sp_commit(uuid,integer,text,jsonb),public.sp_can_e
  public.sp_claim(),public.sp_workspace(),public.sp_manage(text,jsonb) from public,anon;
 grant execute on function public.sp_commit(uuid,integer,text,jsonb),public.sp_can_edit(text),public.sp_media_access(text),
  public.sp_claim(),public.sp_workspace(),public.sp_manage(text,jsonb) to authenticated;
+-- Server can create a login only after consuming an administrator-issued link.
+alter table strikepoint_private.members add column setup_hash bytea unique;
+create function public.sp_setup_link(target text) returns text language plpgsql security definer set search_path='' as $$
+declare token text:=replace(gen_random_uuid()::text||gen_random_uuid()::text,'-','');
+begin
+ if not exists(select from strikepoint_private.members where user_id=auth.uid() and level='administrator') then
+  raise insufficient_privilege; end if;
+ update strikepoint_private.members set setup_hash=sha256(convert_to(token,'UTF8')),expires=now()+interval '48 hours'
+ where slug=target and user_id is null and level<>'disabled' and invite is not null;
+ if not found then raise insufficient_privilege; end if;
+ return token;
+end; $$;
+create function public.sp_take_invite(code text, address text) returns text language plpgsql security definer set search_path='' as $$
+declare login_email text;
+begin
+ update strikepoint_private.members set setup_hash=null
+ where setup_hash=sha256(convert_to(code,'UTF8')) and invite=lower(btrim(address))
+ and expires>now() and level<>'disabled' and user_id is null returning invite into login_email;
+ return login_email;
+end; $$;
+revoke all on function public.sp_setup_link(text),public.sp_take_invite(text,text) from public,anon,authenticated;
+grant execute on function public.sp_setup_link(text) to authenticated;
+grant execute on function public.sp_take_invite(text,text) to service_role;
 notify pgrst, 'reload schema';
 commit;
