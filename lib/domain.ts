@@ -4,7 +4,15 @@ import { template,types,categories,sections,confidence,artworks,tlps,indicators 
 export type Indicator={type:string,value:string,confidence:string,observed:string,source:string,notes:string}
 export type Technique={id:string,name:string,notes:string}
 export type Asset={key:string,name:string}
+export const repoPattern=/^[a-zA-Z0-9][a-zA-Z0-9-]{0,38}\/[\w.-]{1,100}$/
+export function repository(value:unknown){
+ const r=str(value,180,'GitHub repository',false).replace(/^https:\/\/github\.com\//i,'').replace(/\/$/,'')
+ insist(!r||(repoPattern.test(r)&&!/^\.+$/.test(r.split('/')[1])),'Use a GitHub repository in owner/name format.')
+ return r
+}
 export type Report={
+ authors?:{name:string,slug:string}[],coauthors?:string[],review?:boolean,
+ projectStatus?:string,tools?:string,repository?:string,sourceInfo?:{repo:string,sha:string,file:string,private:boolean},
  title:string,summary:string,author:string,body:string,type:string,category:string,
  tags:string[],sections:string[],confidence:string,tlp:string,featured:boolean,
  example:boolean,art:string,iocs:Indicator[],techniques:Technique[],files:Asset[],date:string,revision:string
@@ -68,7 +76,22 @@ export function validate(raw:unknown,publish=false,id=''):Report{
   insist(!body.split('\n').some(line=>instructions.has(line.trim())),'Replace all template instructions or delete unused sections before publishing.')
   for(const m of body.matchAll(/!\[[^\]]*\]\(([^)\s]+)/g))insist(files.some(f=>'/media/'+f.key===m[1]&&/\.(png|jpg|webp)$/.test(f.key)),'Reattach each image with the image upload control.')
  }
- return {title:str(v.title,160,'title',publish),summary:str(v.summary,440,'summary',publish),author:str(v.author,90,'author',publish),body,date,revision,files,tlp,
+ const extra:Partial<Report>={}
+ if(v.coauthors!==undefined)extra.coauthors=[...new Set(array(v.coauthors,10,'co-authors').map(x=>str(x,64,'profile')))]
+ if(v.review!==undefined)extra.review=v.review===true
+ if(v.projectStatus!==undefined)extra.projectStatus=choice(v.projectStatus,['Active','Completed','Experimental','Maintained','Retired'],'project status')
+ if(v.repository!==undefined)extra.repository=repository(v.repository)
+ if(v.tools!==undefined)extra.tools=str(v.tools,260,'technology stack',false)
+ if(v.sourceInfo){
+  const s=asObject(v.sourceInfo)
+  insist(typeof s.sha==='string'&&/^[0-9a-f]{40}$/.test(s.sha),'Invalid source version.')
+  extra.sourceInfo={repo:repository(s.repo),sha:s.sha,file:str(s.file,500,'source path',false),private:s.private===true}
+  if(extra.sourceInfo.private){
+   insist(!extra.repository||extra.repository.toLowerCase()!==extra.sourceInfo.repo.toLowerCase(),'Remove the private repository link.')
+   if(publish)insist(v.confirmPrivate===true,'Review private source material before public release.')
+  }
+ }
+ return {...extra,title:str(v.title,160,'title',publish),summary:str(v.summary,440,'summary',publish),author:str(v.author,920,'author',publish),body,date,revision,files,tlp,
   type:choice(v.type,types,'research type'),category:choice(v.category,categories,'category'),art:choice(v.art,artworks,'cover'),
   confidence:choice(v.confidence,confidence,'confidence'),featured:v.featured===true,example:v.example===true,
   tags:[...new Set(array(v.tags,20,'tags').map(t=>str(t,40,'tag')))],
@@ -87,7 +110,7 @@ export function command(value:unknown){
  insist(o.version>0||['save','publish'].includes(action),'Save this report first.')
  return {p_id:id,p_version:o.version,p_action:action,p_doc:validate(o.doc,action==='publish',id)}
 }
-export const link=(p:Publication)=>'/research/'+p.code.toLowerCase()
+export const link=(p:Publication)=>(p.doc.type==='Project'?'/projects/':'/research/')+p.code.toLowerCase()
 export const published=(p:Publication)=>p.doc.date||p.published_at.slice(0,10)
 export const revised=(p:Publication)=>p.doc.revision||p.revised_at.slice(0,10)
 export function isIn(d:Report,section:string){

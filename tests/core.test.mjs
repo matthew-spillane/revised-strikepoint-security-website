@@ -54,7 +54,7 @@ test('Demonstrations are labeled and excluded from operational outputs',async()=
  }
 })
 test('Templates and Markdown export round-trip with evidence',()=>{
- assert.equal(types.length,9)
+ assert.equal(types.length,10)
  assert.equal(template(types[0]).split('## ').length-1,18)
  for(const t of types)assert.ok(template(t).includes('## '))
  for(const p of examples)assert.deepEqual(importText(exportText(p.doc)),p.doc)

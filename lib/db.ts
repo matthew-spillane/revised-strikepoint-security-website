@@ -32,6 +32,7 @@ async function backend(path:string,token='',init:RequestInit={}){
   if(path.includes('/auth/v1/token'))throw new Problem('Sign-in failed. Check your account and password.',401)
   if(path.includes('/storage/')&&init.method!=='POST')throw new Problem('File not found.',404)
   if(res.status===401||res.status===403)throw new Problem('Sign in with an authorized editor account.',401)
+  if(res.status===409&&path.endsWith('sp_manage'))throw new Problem('That member or profile address already exists.',409)
   if(res.status===409)throw new Problem('A newer version exists. Export your edits before reloading.',409)
   if(res.status===422)throw new Problem('An attachment is missing. Remove it or upload it again.',422)
   throw new Problem('The data service could not complete this request. Check the migration and configuration.',503)
@@ -47,7 +48,8 @@ export async function requireEditor(token:string){
 export async function login(email:string,password:string){
  const result=await backend('/auth/v1/token?grant_type=password','',post({email,password}))
  const {access_token,expires_in}=await result.json()
- await requireEditor(access_token)
+ const member=await rpc('sp_claim',access_token)
+ insist(member===true,'This account has no active invitation.',403)
  return cookie(access_token,Math.min(expires_in,3600))
 }
 export async function logout(token:string){
@@ -83,4 +85,75 @@ export async function upload(token:string,key:string,mime:string,data:Uint8Array
 }
 export async function download(token:string,key:string){
  return backend(bucket+key,token)
+}
+
+export type Person={slug:string,name:string,profile:Record<string,string>}
+export type Directory={people:Person[],contact?:string,intro?:string}
+export async function rpc(name:string,token='',args:unknown={}){
+ return (await backend('/rest/v1/rpc/'+name,token,post(args))).json()
+}
+export async function directory():Promise<Directory>{
+ return configured()?rpc('sp_directory'):{people:[]}
+}
+export async function workspace(token:string){
+ const w=await rpc('sp_workspace',token)
+ insist(w?.me?.slug,'Sign in with an active account.',403)
+ return {...w,linksEnabled:!!process.env.SUPABASE_SECRET_KEY}
+}
+function input(value:unknown,n:number,required=false){
+ const s=typeof value==='string'?value.trim():''
+ insist(s.length<=n&&(!required||s)&&!/[\x00-\x08\x0b-\x1f\u202a-\u202e]/.test(s),'Check the form and required fields.')
+ return s
+}
+export async function manage(token:string,d:Record<string,unknown>){
+ const op=input(d.op,20,true),slug=input(d.slug,64),level=input(d.level,20)
+ const w=await workspace(token)
+ if(op==='profile'){
+  const profile={role:input(d.role,80),specialty:input(d.specialty,180),bio:input(d.bio,1200),github:input(d.github,39),linkedin:input(d.linkedin,100),avatar:input(d.avatar,100)}
+  insist(/^[a-z\d-]*$/i.test(profile.github)&&/^[\w-]*$/.test(profile.linkedin),'Enter a GitHub username and LinkedIn profile handle, without URLs.')
+  await rpc('sp_manage',token,{op,data:{name:input(d.name,80,true),profile}})
+ }else{
+  insist(w.me.level==='administrator','Administrator access required.',403)
+  if(op==='settings'){
+   const contact=input(d.contact,254)
+   insist(!contact||/^[\w.+-]+@[\w.-]+\.[a-z]{2,}$/i.test(contact),'Check the public contact address.')
+   await rpc('sp_manage',token,{op,data:{...w.settings,contact,intro:input(d.intro,480)}})
+  }else{
+   insist(/^[a-z0-9][a-z0-9-]{1,63}$/.test(slug)&&slug!==w.me.slug,'Choose a different member or profile address.')
+   if(op==='cancel')await rpc('sp_manage',token,{op,data:{slug}})
+   else if(op==='link'){
+    insist(w.linksEnabled,'The server is not configured for setup links.',503)
+    const code=await rpc('sp_setup_link',token,{target:slug})
+    return {link:origin()+'/admin#setup='+code}
+   }else{
+    insist(['administrator','researcher','contributor','disabled'].includes(level),'Invalid role.')
+    if(op==='role')await rpc('sp_manage',token,{op,data:{slug,level}})
+    else{
+     const email=input(d.email,254,true).toLowerCase()
+     insist(op==='invite'&&level!=='disabled'&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email),'Check the email and permissions.')
+     await rpc('sp_manage',token,{op,data:{slug,level,email,name:input(d.name,80,true),listed:false}})
+    }
+   }
+  }
+ }
+ return workspace(token)
+}
+// Never expose a generic privileged request method. Only redeem an issued invitation
+// and create that exact new user. An existing account cannot have its password reset here.
+export async function activate(d:Record<string,unknown>){
+ const key=process.env.SUPABASE_SECRET_KEY
+ insist(configured()&&key?.startsWith('sb_secret_'),'Setup links are unavailable.',503)
+ const code=input(d.code,64,true),address=input(d.email,254,true).toLowerCase(),password=d.password
+ insist(/^[\da-f]{64}$/.test(code)&&typeof password==='string'&&password.length>=12&&password.length<=128,'Use a valid setup link and a password of 12–128 characters.')
+ const url=new URL(process.env.SUPABASE_URL!)
+ insist(url.protocol==='https:','Secure service required.',503)
+ const send=(path:string,payload:unknown)=>fetch(url.origin+path,{...post(payload),cache:'no-store',redirect:'error',
+  headers:{'Content-Type':'application/json',apikey:key!},signal:AbortSignal.timeout(12000)})
+ const result=await send('/rest/v1/rpc/sp_take_invite',{code,address})
+ insist(result.ok,'Invitation service unavailable.',503)
+ const email=await result.json()
+ insist(email&&email===address,'This link has expired, was used, or does not match your email.',403)
+ const auth=await send('/auth/v1/admin/users',{email,password,email_confirm:true})
+ insist(auth.ok,'Could not create a new account. For an existing account, sign in normally. Otherwise ask for a fresh setup link.',422)
+ return login(email,password)
 }

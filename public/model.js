@@ -8,6 +8,7 @@ export const formats = {
   'Digital forensics': ['Case Scope and Authorization','Chain of Custody','Acquisition and Integrity','Tools and Versions','Artifact Review','Timeline','Findings','Alternative Explanations','Limitations','References'],
   'Infrastructure analysis': ['Executive Summary','Scope and Sources','Evidence Timeline','Relationships','Diamond Model Assessment','Alternative Explanations','Indicators of Compromise','Confidence and Limitations','References'],
   'Security advisory': ['Summary','Affected Versions','Impact and Severity','Evidence and Exposure','Mitigation','Verification','Coordinated Disclosure Timeline','References','Revision History'],
+  'Project':['Overview','Architecture','Tools and Technologies','Implementation','Screenshots','Results','Limitations','Related Research'],
   'Detection engineering': ['Detection Objective','Hypothesis','Required Telemetry','Detection Logic','Test Cases','False Positives','Triage Guidance','Coverage Gaps','MITRE ATT&CK Mapping','References']
 }
 export const types=Object.keys(formats)
@@ -48,10 +49,10 @@ export function template(type){
 }
 export function blank(type=types[0]){
  const i=types.indexOf(type)
- return {title:'',summary:'',author:'Strikepoint Labs',type,category:categories[[8,0,4,5,1,6,3,7,6][i]],tags:[],sections:[[0],[0,3],[1],[0,2],[2],[0,2],[0,3],[3],[1]][i].map(n=>sections[n]),confidence:confidence[0],tlp:tlps[0],featured:false,example:false,art:artworks[[2,0,4,4,1,2,3,4,4][i]],body:'',iocs:[],techniques:[],files:[],date:'',revision:''}
+ return {title:'',summary:'',author:'Strikepoint Labs',type,category:categories[[8,0,4,5,1,6,3,7,8,6][i]],tags:[],sections:[[0],[0,3],[1],[0,2],[2],[0,2],[0,3],[3],[2],[1]][i].map(n=>sections[n]),confidence:confidence[0],tlp:tlps[0],featured:false,example:false,art:artworks[[2,0,4,4,1,2,3,4,2,4][i]],body:'',iocs:[],techniques:[],files:[],date:'',revision:''}
 }
 export function exportText(doc){
- const {body,...metadata}=doc
+ const {body,sourceInfo,review,authors,coauthors,...metadata}=doc
  return '<!-- strikepoint-v1 '+encodeURIComponent(JSON.stringify(metadata)).replaceAll('-','%2D')+' -->\n'+body
 }
 export function importText(text){
@@ -59,7 +60,7 @@ export function importText(text){
  if(header){
    const meta=JSON.parse(decodeURIComponent(header[1]))
    const base=blank()
-   for(const key of Object.keys(base))if(Object.hasOwn(meta,key))base[key]=meta[key]
+   for(const key of [...Object.keys(base),'repository','projectStatus','tools'])if(Object.hasOwn(meta,key))base[key]=meta[key]
    return {...base,body:text.slice(header[0].length)}
  }
  const title=text.match(/^#\s+([^\n]+)\r?\n/)

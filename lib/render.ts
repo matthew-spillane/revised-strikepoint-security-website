@@ -1,6 +1,6 @@
 import {Lexer,type Token,type Tokens} from './vendor/marked.js'
 import {icons} from './icons.ts'
-import {link,published,revised,type Report,type Publication} from './domain.ts'
+import {repoPattern,link,published,revised,type Report,type Publication} from './domain.ts'
 
 export const esc=(x:unknown)=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;')
 export function defang(x:string){
@@ -104,6 +104,14 @@ export function markdown(doc:Report){
 export function iocTable(rows:Publication[],withSource=false){
  return `<div class="scroll"><table class="iocs"><thead><tr><th>Indicator</th><th>Type</th><th>Confidence</th><th>Observed</th><th>Source &amp; context</th>${withSource?'<th>Report</th>':''}</tr></thead><tbody>${rows.map(p=>p.doc.iocs.map(i=>`<tr><td><code>${safe(i.value)}</code></td><td>${esc(i.type)}</td><td>${esc(i.confidence)}</td><td>${esc(i.observed)}</td><td>${safe(i.source)}<br><span class="muted">${safe(i.notes)}</span></td>${withSource?`<td><a href="${link(p)}">${esc(p.code)}</a></td>`:''}</tr>`).join('')).join('')}</tbody></table></div>`
 }
+export function byline(d:Report){
+ return Array.isArray(d.authors)&&d.authors.length?d.authors.map(a=>`<a href="/researchers/${encodeURIComponent(a.slug)}">${safe(a.name)}</a>`).join(' &amp; '):safe(d.author)
+}
+function projectInfo(d:Report){
+ const repo=d.repository&&repoPattern.test(d.repository)&&!/^\.+$/.test(d.repository.split('/')[1])?d.repository:''
+ return d.type==='Project'||repo?`<div class="project-info">${d.type==='Project'?`<strong>${esc(d.projectStatus||'Active')}</strong>${d.tools?`<span>${safe(d.tools)}</span>`:''}`:''}
+ ${repo?`<a href="https://github.com/${esc(repo)}" target="_blank" rel="noopener noreferrer">View on GitHub ↗</a>`:''}</div>`:''
+}
 export function article(p:Publication,preview=false){
  const d=p.doc,m=markdown(d)
  if(d.techniques.length)m.section('ATT&CK techniques','<div class="scroll"><table><thead><tr><th>ID</th><th>Technique</th><th>Evidence &amp; rationale</th></tr></thead><tbody>'+d.techniques.map(t=>`<tr><td><code>${esc(t.id)}</code></td><td>${safe(t.name)}</td><td>${safe(t.notes)}</td></tr>`).join('')+'</tbody></table></div>')
@@ -114,9 +122,9 @@ export function article(p:Publication,preview=false){
  <div class="eyebrow">${esc(p.code)} &nbsp; / &nbsp; ${esc(d.type)}</div>
  <h1>${safe(d.title)||'Untitled report'}</h1><p class="lead">${safe(d.summary)}</p>
  ${d.example?'<p class="notice"><b>Example publication.</b> This is a reporting exercise. Dates, indicators and analysis are illustrative. Do not use for blocking or attribution.</p>':''}
- <div class="byline"><span>${safe(d.author)}</span><span>Published ${dateLabel(published(p))}</span>${revised(p)!==published(p)?`<span>Revised ${dateLabel(revised(p))}</span>`:''}<span>${readTime(d)}</span>${preview?'':`<button type="button" data-print>${icon('Printer',16)} Print</button>`}</div>
+ <div class="byline"><span>By ${byline(d)}</span><span>Published ${dateLabel(published(p))}</span>${revised(p)!==published(p)?`<span>Revised ${dateLabel(revised(p))}</span>`:''}<span>${readTime(d)}</span>${preview?'':`<button type="button" data-print>${icon('Printer',16)} Print</button>`}</div>
  <div class="report-meta"><span class="tag">${esc(d.tlp)}</span><span class="tag">${esc(d.category)}</span><span class="tag">Confidence · ${esc(d.confidence)}</span>${tags(d)}</div>
- <div class="reading"><nav class="toc" aria-label="Table of contents"><b>On this page</b>${m.toc.map(t=>`<a href="#${t.id}">${safe(t.title)}</a>`).join('')}</nav>
+ ${projectInfo(d)}<div class="reading"><nav class="toc" aria-label="Table of contents"><b>On this page</b>${m.toc.map(t=>`<a href="#${t.id}">${safe(t.title)}</a>`).join('')}</nav>
  <div class="prose min-w-0">${m.content}</div></div></article>`
 }
 export function dataset(rows:Publication[],csv:boolean){

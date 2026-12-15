@@ -1,10 +1,10 @@
 import {link,isIn,published,type Publication} from './domain.ts'
-import {origin} from './db.ts'
-import {esc,safe,defang,icon,dateLabel,tags,article,iocTable,downloadLinks,codeBlock} from './render.ts'
+import {origin,type Person,type Directory} from './db.ts'
+import {byline,esc,safe,defang,icon,dateLabel,tags,article,iocTable,downloadLinks,codeBlock} from './render.ts'
 import {types,categories} from '../public/model.js'
 
-const nav=[['/research','Research'],['/hunting','Threat hunting'],['/labs','Labs'],['/intelligence','Intelligence'],['/about','About']]
-const brand='<a class="brand" href="/" aria-label="Strikepoint Security home"><img src="/mark.svg" alt="" width="34" height="34"><span>Strikepoint <b>Security</b></span></a>'
+const nav=[['/research','Research'],['/hunting','Threat hunting'],['/labs','Labs'],['/projects','Projects'],['/intelligence','Intelligence'],['/about','About']]
+const brand='<a class="brand" href="/" aria-label="Strikepoint Security home"><img src="/mark.svg?v=3" alt="" width="34" height="34"><span>Strikepoint <b>Security</b></span></a>'
 const defaultSummary='Independent cyber threat intelligence, threat hunting, and technical investigations from Strikepoint Security.'
 export function shell(path:string,title:string,body:string,description=defaultSummary,noindex=false,art='network'){
  const admin=path.startsWith('/admin')
@@ -12,13 +12,13 @@ export function shell(path:string,title:string,body:string,description=defaultSu
  const url=esc(origin()+path)
  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
  <title>${esc(name)}</title><meta name="description" content="${esc(description)}">
- <meta name="theme-color" content="#111417"><link rel="icon" href="/mark.svg" type="image/svg+xml">
+ <meta name="theme-color" content="#111417"><link rel="icon" href="/mark.svg?v=3" type="image/svg+xml">
  ${noindex||admin?'<meta name="robots" content="noindex,nofollow">':`<link rel="canonical" href="${url}">`}
  <meta property="og:title" content="${esc(name)}"><meta property="og:description" content="${esc(description)}">
  <meta property="og:url" content="${url}"><meta property="og:site_name" content="Strikepoint Security">
  <meta property="og:type" content="${path.startsWith('/research/')?'article':'website'}"><meta property="og:image" content="${esc(origin())}/art/${esc(art)}.webp">
  <meta name="twitter:card" content="summary_large_image"><link rel="alternate" type="application/rss+xml" href="/feed.xml" title="Strikepoint research">
- <link rel="stylesheet" href="/ui.css"><link rel="stylesheet" href="/site.css"><script type="module" src="/site.js"></script>
+ <link rel="stylesheet" href="/ui.css"><link rel="stylesheet" href="/site.css"><link rel="stylesheet" href="/team.css"><script type="module" src="/site.js"></script>
  ${admin?'<script type="module" src="/editor.js"></script>':''}</head><body>
  <a class="skip" href="#main">Skip to content</a>
  <header class="top"><div class="wrap flex items-center justify-between">${brand}
@@ -50,10 +50,10 @@ const card=(p:Publication,expanded=false)=>{
  const d=p.doc
  return `<a class="card" data-art="${esc(d.art)}" href="${link(p)}">${cover(p)}
  <div class="cardtext"><div class="meta"><span>${esc(d.category)}</span>${stamp(p)}${d.example?'<span class="example">Example</span>':''}</div>
- <h3>${expanded?safe(d.title):coverTitle(p)}</h3>${expanded?`<p>${safe(d.summary)}</p><div class="credit">${safe(d.author)} · ${esc(p.code)}</div><div class="cardtags">${tags(d)}</div>`:''}</div></a>`
+ <h3>${expanded?safe(d.title):coverTitle(p)}</h3>${!expanded&&!d.example?`<div class="credit">By ${safe(d.author)}</div>`:''}${expanded?`<p>${safe(d.summary)}</p><div class="credit">${safe(d.author)} · ${esc(p.code)}</div><div class="cardtags">${tags(d)}</div>`:''}</div></a>`
 }
 const cards=(rows:Publication[],expanded=false)=>rows.length?`<div class="cards">${rows.map(p=>card(p,expanded)).join('')}</div>`:empty('No publications in this section yet.')
-const list=(rows:Publication[])=>rows.length?`<div class="rows">${rows.map(p=>`<a href="${link(p)}"><span class="mono">${esc(p.code)}</span><div><h3>${safe(p.doc.title)}</h3><p>${safe(p.doc.summary)}</p></div><span>${p.doc.example?'Example · ':''}${stamp(p)}</span></a>`).join('')}</div>`:empty('New investigations will appear here.')
+const list=(rows:Publication[])=>rows.length?`<div class="rows">${rows.map(p=>`<a href="${link(p)}"><span class="mono">${esc(p.code)}</span><div><h3>${safe(p.doc.title)}</h3><p>${safe(p.doc.summary)}</p><small class="credit">${safe(p.doc.author)}</small></div><span>${p.doc.example?'Example · ':''}${stamp(p)}</span></a>`).join('')}</div>`:empty('New investigations will appear here.')
 
 const focus=[
  ['Threat hunting','/hunting'],['Detection engineering','/hunting#rules'],
@@ -80,7 +80,7 @@ function leadStory(p:Publication){
  <div class="kicker">${d.featured?'Featured research':'Latest publication'}${d.example?'<span>Example report</span>':''}</div>
  <h2><a href="${link(p)}">${coverTitle(p)}</a></h2>
  <p>${safe(d.summary)}</p>
- <div class="story-actions"><a class="btn read" href="${link(p)}">Read report</a><span>${safe(d.author)}</span>${stamp(p)}</div>
+ <div class="story-actions"><a class="btn read" href="${link(p)}">${d.type==='Project'?'View project':'Read report'}</a><span>By ${byline(d)}</span>${stamp(p)}</div>
  </div>
  <a class="lead-art" aria-hidden="true" tabindex="-1" href="${link(p)}">${cover(p,true)}</a>
  </section>`
@@ -125,7 +125,7 @@ export function reportPage(p:Publication,rows:Publication[]){
  const related=rows.filter(x=>x!==p)
  const score=(x:Publication)=>Number(x.doc.category===p.doc.category)*3+Number(x.doc.type===p.doc.type)+x.doc.tags.filter(y=>p.doc.tags.includes(y)).length+x.doc.sections.filter(y=>p.doc.sections.includes(y)).length
  related.sort((a,b)=>score(b)-score(a))
- return shell(link(p),defang(p.doc.title),`<div class="wrap block"><a class="crumb" href="/research">All research</a>${article(p)}
+ return shell(link(p),defang(p.doc.title),`<div class="wrap block"><a class="crumb" href="${p.doc.type==='Project'?'/projects':'/research'}">${p.doc.type==='Project'?'All projects':'All research'}</a>${article(p)}
  ${related.length?head('Related research')+cards(related.slice(0,3)):''}</div>`,defang(p.doc.summary),p.doc.example,p.doc.art)
 }
 export function intelligence(rows:Publication[]){
@@ -159,9 +159,44 @@ export function hunting(rows:Publication[]){
  ${samples.map(([name,lang,text],i)=>`<details class="chapter" ${i===0?'open':''}><summary><h2>${name}</h2>${icon('ChevronDown')}</summary>${codeBlock(text,lang)}</details>`).join('')}
  </div></section></div>`)
 }
-export function about(){
- const email=process.env.CONTACT_EMAIL?.trim()
- return shell('/about','About',area('About Strikepoint Security','We publish independent investigations and detection research for security teams.')+`<div class="wrap block"><div class="prose about">
+function person(p:Person,full=false){
+ const f=p.profile
+ const initials=p.name.split(/\s+/).slice(0,2).map(s=>s[0]).join('')
+ const image=/^[a-f\d-]{36}\/[a-f\d-]{36}\.(jpg|png|webp)$/.test(f.avatar)?`<img src="/media/${esc(f.avatar)}" alt="">`:esc(initials)
+ const url='/researchers/'+encodeURIComponent(p.slug)
+ return `<section class="person"><div class="portrait" aria-hidden="true">${image}</div><div>
+ <div class="eyebrow">${safe(f.role||'Security researcher')}</div>
+ ${full?`<h1>${safe(p.name)}</h1>`:`<h3><a href="${url}">${safe(p.name)} ↗</a></h3>`}
+ ${f.specialty?`<p class="specialty">${safe(f.specialty)}</p>`:''}
+ ${f.bio?`<p>${safe(f.bio)}</p>`:''}
+ <div class="actions">${f.github&&/^[\w-]+$/.test(f.github)?`<a href="https://github.com/${esc(f.github)}" rel="me noopener">GitHub ↗</a>`:''}
+ ${f.linkedin&&/^[\w-]+$/.test(f.linkedin)?`<a href="https://www.linkedin.com/in/${esc(f.linkedin)}/" rel="me noopener">LinkedIn ↗</a>`:''}
+ ${full?'':`<a href="${url}">Research &amp; projects</a>`}</div></div></section>`
+}
+export function researcher(p:Person,rows:Publication[]){
+ const work=rows.filter(r=>r.doc.authors?.some(a=>a.slug===p.slug))
+ const projects=work.filter(r=>r.doc.type==='Project')
+ const reports=work.filter(r=>r.doc.type!=='Project')
+ return shell('/researchers/'+p.slug,p.name,`<div class="wrap block"><a class="crumb" href="/about#team">Our team</a>
+ ${person(p,true)}${reports.length?head('Published research')+list(reports):''}
+ ${projects.length?head('Projects')+cards(projects,true):''}${!work.length?empty('No public work yet.'):''}</div>`,p.profile.bio||defaultSummary)
+}
+export function projects(rows:Publication[],params:URLSearchParams){
+ const q=params.get('q')?.slice(0,120)||''
+ const work=rows.filter(({doc:d})=>d.type==='Project'&&[d.title,d.author,d.tools,d.summary,d.repository,d.projectStatus,...d.tags].join(' ').toLowerCase().includes(q.toLowerCase()))
+ return shell('/projects','Projects',area('Projects','Tools, field experiments and systems built by the researchers at Strikepoint Labs.')+`<div class="wrap block">
+ <form class="actions" action="/projects"><input class="grow" aria-label="Search projects" name="q" value="${esc(q)}" placeholder="Project, researcher or technology"><button class="btn">Search</button></form>
+ ${work.length?`<div class="project-list">${work.map(p=>`<section><div class="eyebrow">${esc(p.doc.projectStatus||'Active')} · ${stamp(p)}</div><h2><a href="${link(p)}">${safe(p.doc.title)}</a></h2><p>${safe(p.doc.summary)}</p><p class="credit">By ${byline(p.doc)}</p><div class="actions">${p.doc.tools?`<span class="mono">${safe(p.doc.tools)}</span>`:''}<a href="${link(p)}">Explore project →</a></div></section>`).join('')}</div>`:empty(q?'No matches. Try another search.':'Our first project write-ups are in preparation.')}
+ <a class="crumb" href="/labs">Explore Strikepoint Labs</a></div>`,defaultSummary,!!q)
+}
+export function about(team:Directory={people:[]}){
+
+ const email=team.contact||process.env.CONTACT_EMAIL?.trim()
+ return shell('/about','About',area('About Strikepoint Security',team.intro?safe(team.intro):'We’re an independent group of security researchers. We build our own labs, investigate suspicious activity and publish what we learn along the way.')+`<div class="wrap block">
+ ${team.people.length?`<section id="team">${head('Who we are')}<div class="people">${team.people.map(p=>person(p)).join('')}</div></section>`:''}
+ <div class="prose about"><h2>Inside Strikepoint Labs</h2>
+ <p>Our work starts with questions that come up in practice. What can a message header tell us about a suspected phishing attempt? Which events from a honeypot are worth investigating? What does a network capture actually show about how an application communicates?</p>
+ <p>We use <a href="/labs">Strikepoint Labs</a> to test those questions. Our <a href="/projects">project write-ups</a> explain how we built the environment. Our <a href="/research">research reports</a> describe the evidence, what we think it means and what remains uncertain.</p>
  <h2>Our mission</h2><p>Make technical investigations useful to defenders. Strikepoint Labs is our research division, where we test ideas in controlled environments and document what the evidence supports.</p>
  <h2>Research methodology</h2><p>Define the question and authorization boundary. Preserve source material, record collection times in UTC, and review independent evidence. Separate confirmed findings from assessments, hypotheses, and unverified claims. State confidence, competing explanations, and collection gaps.</p>
  <p>Where relevant, we use MITRE ATT&amp;CK to describe behaviors and the Diamond Model to examine relationships. STIX 2.1 informs indicator terminology. The CSV and JSON files here are simple tables. TLP 2.0 guides distribution, with public releases restricted to TLP:CLEAR.</p>

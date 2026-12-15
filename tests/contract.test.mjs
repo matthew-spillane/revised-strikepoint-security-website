@@ -14,7 +14,8 @@ test('HTTP contract with isolated Supabase test double • full editorial lifecy
   assert.equal(init.headers.get('apikey'),'sb_publishable_test')
   const json=(o,status=200)=>Response.json(o,{status})
   if(path==='/auth/v1/token')return json({access_token:'editor',expires_in:3600})
-  if(path.endsWith('sp_is_editor'))return json(authorized)
+  if(path.endsWith('sp_claim')||path.endsWith('sp_is_editor'))return json(authorized)
+  if(path.endsWith('sp_directory'))return json({people:[]})
   if(path.endsWith('sp_publications'))return json(live?[live]:[])
   if(path.startsWith('/storage/v1/object/sp-research/')){
    const key=path.slice('/storage/v1/object/sp-research/'.length)

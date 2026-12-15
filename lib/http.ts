@@ -1,4 +1,5 @@
-import {about,home,hunting,labs,intelligence,research,reportPage,shell} from './pages.ts'
+import {github,ghCookie} from './github.ts'
+import {about,researcher,projects,home,hunting,labs,intelligence,research,reportPage,shell} from './pages.ts'
 import {administration} from './admin.ts'
 import {command,insist,Problem,asObject,uuid,validKey,validate,link,revised,published,type Publication} from './domain.ts'
 import {checkFile,mime} from './files.ts'
@@ -16,20 +17,21 @@ function response(body:BodyInit,type='text/html; charset=utf-8',status=200,heade
  return new Response(body,{status,headers:{...common,'Content-Type':type,...headers}})
 }
 const json=(data:unknown,status=200,cookie?:string)=>response(JSON.stringify(data),'application/json; charset=utf-8',status,cookie?{'Set-Cookie':cookie}:{})
-function xml(rows:Publication[],rss:boolean){
+function xml(rows:Publication[],rss:boolean,profiles:string[]=[]){
  const base=db.origin(),url=(s:string)=>esc(base+s)
  const live=rows.filter(x=>!x.doc.example)
  const content=rss?`<rss version="2.0"><channel><title>Strikepoint Security</title><link>${url('/')}</link><description>Threat research and technical investigations</description>${live.slice(0,50).map(p=>`<item><title>${esc(defang(p.doc.title))}</title><link>${url(link(p))}</link><guid>${url(link(p))}</guid><description>${esc(defang(p.doc.summary))}</description><pubDate>${new Date(p.doc.date?published(p):p.published_at).toUTCString()}</pubDate></item>`).join('')}</channel></rss>`:
- `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['/','/research','/labs','/hunting','/intelligence','/about'].map(path=>'<url><loc>'+url(path)+'</loc></url>').join('')}${live.map(p=>`<url><loc>${url(link(p))}</loc><lastmod>${revised(p)}</lastmod></url>`).join('')}</urlset>`
+ `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['/','/research','/labs','/hunting','/intelligence','/projects','/about',...profiles].map(path=>'<url><loc>'+url(path)+'</loc></url>').join('')}${live.map(p=>`<url><loc>${url(link(p))}</loc><lastmod>${revised(p)}</lastmod></url>`).join('')}</urlset>`
  return response('<?xml version="1.0" encoding="UTF-8"?>'+content,rss?'application/rss+xml; charset=utf-8':'application/xml; charset=utf-8')
 }
 async function api(req:Request,path:string,token:string){
+ if(req.method==='GET'&&path==='/api/workspace'){await db.requireEditor(token);return json(await db.workspace(token))}
  if(req.method==='GET'&&path==='/api/reports'){await db.requireEditor(token);return json(await db.drafts(token))}
  insist(req.method==='POST','Method not allowed.',405)
  insist(req.headers.get('origin')===db.origin()&&req.headers.get('x-strikepoint')==='editor'&&(!req.headers.has('sec-fetch-site')||req.headers.get('sec-fetch-site')==='same-origin'),'Request origin rejected.',403)
- if(path==='/api/logout'){await db.logout(token);return json({ok:true},200,db.cookie())}
- if(path!=='/api/login')await db.requireEditor(token)
- const max=path==='/api/upload'?3250000:path==='/api/login'?4096:1400000
+ if(path==='/api/logout'){await db.logout(token);const r=json({ok:true},200,db.cookie());r.headers.append('Set-Cookie',ghCookie(token));return r}
+ if(path!=='/api/login'&&path!=='/api/activate')await db.requireEditor(token)
+ const max=path==='/api/upload'?3250000:['/api/login','/api/activate'].includes(path)?4096:1400000
  const size=Number(req.headers.get('content-length'))
  insist(size>=0&&size<=max,'Request too large.',413)
  const reader=req.body?.getReader(),parts:Uint8Array[]=[]
@@ -59,6 +61,12 @@ async function api(req:Request,path:string,token:string){
   insist(typeof email==='string'&&email.includes('@')&&email.length<=254&&typeof password==='string'&&password.length>0&&password.length<=512,'Check your credentials.')
   return json({ok:true},200,await db.login(email,password))
  }
+ if(path==='/api/activate')return json({ok:true},200,await db.activate(data))
+ if(path==='/api/manage')return json(await db.manage(token,data))
+ if(path==='/api/github'){
+  const result=await github(req,token,data)
+  return json(result.data,200,result.cookie)
+ }
  if(path==='/api/commit')return json(await db.commit(token,command(data)))
  if(path==='/api/preview'){
   const id=data.id
@@ -80,7 +88,12 @@ export async function handle(req:Request):Promise<Response>{
    if(token)try{await db.requireEditor(token);authorized=true}catch(e){if(!(e instanceof Problem)||e.status>=500)throw e}
    return response(administration(authorized))
   }
-  if(path==='/about')return response(about())
+  if(path==='/about')return response(about(await db.directory()))
+  if(/^\/researchers\/[a-z0-9-]+$/.test(path)){
+   const person=(await db.directory()).people.find(p=>p.slug===path.split('/')[2])
+   insist(person,'Researcher not found.',404)
+   return response(researcher(person,await db.publications()))
+  }
   if(path==='/robots.txt')return response('User-agent: *\nDisallow: /admin\nDisallow: /api/\nDisallow: /media/\nSitemap: '+db.origin()+'/sitemap.xml\n','text/plain')
   if(path.startsWith('/media/')){
    const key=path.slice(7),ext=key.split('.').at(-1)!
@@ -89,9 +102,9 @@ export async function handle(req:Request):Promise<Response>{
    const inline=mime[ext].startsWith('image/')
    return response(file.body!,mime[ext],200,{'Content-Disposition':(inline?'inline':'attachment')+'; filename="'+key.split('/')[1]+'"','Content-Security-Policy':"default-src 'none'; sandbox",'X-Robots-Tag':'noindex'})
   }
-  const code=/^\/research\/(sp-(?:\d{4}|ex)-\d{3,})$/.exec(path)?.[1]
+  const code=/^\/(?:projects|research)\/(sp-(?:\d{4}|ex)-\d{3,})$/.exec(path)?.[1]
   const data=/^\/data\/(indicators|sp-(?:\d{4}|ex)-\d{3,})\.(csv|json)$/.exec(path)
-  insist(code||data||['/','/research','/labs','/hunting','/intelligence','/feed.xml','/sitemap.xml'].includes(path),'Page not found.',404)
+  insist(code||data||['/','/research','/projects','/labs','/hunting','/intelligence','/feed.xml','/sitemap.xml'].includes(path),'Page not found.',404)
   const rows=await db.publications()
   if(data){
    const subset=rows.filter(p=>p.doc.iocs.length&&(data[1]==='indicators'?!p.doc.example:p.code.toLowerCase()===data[1]))
@@ -105,7 +118,9 @@ export async function handle(req:Request):Promise<Response>{
    return response(reportPage(report,rows))
   }
   switch(path){
-   case '/feed.xml':case '/sitemap.xml':return xml(rows,path==='/feed.xml')
+   case '/feed.xml':return xml(rows,true)
+   case '/sitemap.xml':return xml(rows,false,(await db.directory()).people.map(p=>'/researchers/'+p.slug))
+   case '/projects':return response(projects(rows,url.searchParams))
    case '/research':return response(research(rows,url.searchParams))
    case '/hunting':return response(hunting(rows))
    case '/labs':return response(labs(rows))
