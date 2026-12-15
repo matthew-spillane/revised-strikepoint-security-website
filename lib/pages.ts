@@ -6,7 +6,8 @@ import {types,categories} from '../public/model.js'
 const nav=[['/research','Research'],['/hunting','Threat hunting'],['/labs','Labs'],['/projects','Projects'],['/intelligence','Intelligence'],['/about','About']]
 const brand='<a class="brand" href="/" aria-label="Strikepoint Security home"><img src="/mark.svg?v=3" alt="" width="34" height="34"><span>Strikepoint <b>Security</b></span></a>'
 const defaultSummary='Independent cyber threat intelligence, threat hunting, and technical investigations from Strikepoint Security.'
-export function shell(path:string,title:string,body:string,description=defaultSummary,noindex=false,art='network'){
+export function shell(path:string,title:string,body:string,description=defaultSummary,noindex=false){
+ const socialImage=esc(origin())+'/strikepoint-social-v1.png'
  const admin=path.startsWith('/admin')
  const name=title?title+' | Strikepoint Security':'Strikepoint Security — Cyber Threat Research Labs'
  const url=esc(origin()+path)
@@ -16,8 +17,12 @@ export function shell(path:string,title:string,body:string,description=defaultSu
  ${noindex||admin?'<meta name="robots" content="noindex,nofollow">':`<link rel="canonical" href="${url}">`}
  <meta property="og:title" content="${esc(name)}"><meta property="og:description" content="${esc(description)}">
  <meta property="og:url" content="${url}"><meta property="og:site_name" content="Strikepoint Security">
- <meta property="og:type" content="${path.startsWith('/research/')?'article':'website'}"><meta property="og:image" content="${esc(origin())}/art/${esc(art)}.webp">
- <meta name="twitter:card" content="summary_large_image"><link rel="alternate" type="application/rss+xml" href="/feed.xml" title="Strikepoint research">
+ <meta property="og:type" content="${path.startsWith('/research/')?'article':'website'}"><meta property="og:image" content="${socialImage}">
+ <meta property="og:image:type" content="image/png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+ <meta property="og:image:alt" content="Strikepoint Security logo">
+ <meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${socialImage}">
+ <meta name="twitter:image:alt" content="Strikepoint Security logo">
+ <link rel="alternate" type="application/rss+xml" href="/feed.xml" title="Strikepoint research">
  <link rel="stylesheet" href="/ui.css"><link rel="stylesheet" href="/site.css"><link rel="stylesheet" href="/team.css"><script type="module" src="/site.js"></script>
  ${admin?'<script type="module" src="/editor.js"></script>':''}</head><body>
  <a class="skip" href="#main">Skip to content</a>
@@ -100,7 +105,7 @@ export function home(rows:Publication[]){
  <div><h2>Research areas</h2><nav class="topics" aria-label="Research areas">${focus.map(([label,url])=>`<a href="${url}">${label}</a>`).join('')}</nav></div>
  </section>
  ${investigations.length?`<section class="block cases">${head('Recent investigations','/intelligence','Threat intelligence')}${list(investigations)}</section>`:''}
- </div>`,defaultSummary,false,primary?.doc.art||'network')
+ </div>`)
 }
 
 export function research(rows:Publication[],params:URLSearchParams){
@@ -126,7 +131,7 @@ export function reportPage(p:Publication,rows:Publication[]){
  const score=(x:Publication)=>Number(x.doc.category===p.doc.category)*3+Number(x.doc.type===p.doc.type)+x.doc.tags.filter(y=>p.doc.tags.includes(y)).length+x.doc.sections.filter(y=>p.doc.sections.includes(y)).length
  related.sort((a,b)=>score(b)-score(a))
  return shell(link(p),defang(p.doc.title),`<div class="wrap block"><a class="crumb" href="${p.doc.type==='Project'?'/projects':'/research'}">${p.doc.type==='Project'?'All projects':'All research'}</a>${article(p)}
- ${related.length?head('Related research')+cards(related.slice(0,3)):''}</div>`,defang(p.doc.summary),p.doc.example,p.doc.art)
+ ${related.length?head('Related research')+cards(related.slice(0,3)):''}</div>`,defang(p.doc.summary),p.doc.example)
 }
 export function intelligence(rows:Publication[]){
  const data=rows.filter(p=>p.doc.iocs.length&&!p.doc.example),samples=rows.filter(p=>p.doc.iocs.length&&p.doc.example)
